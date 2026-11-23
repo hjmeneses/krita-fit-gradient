@@ -27,6 +27,13 @@ enum class Mode
  */
 QVector<float> computeT(const quint8 *mask, int w, int h, double angleDeg, Mode mode);
 
+/**
+ * Radial ajustado: desde el punto (cx, cy) (coordenadas de la máscara, puede quedar fuera de
+ * ella) cada rayo recorre el degradado completo, de t = 0 donde entra a la forma (el centro, si
+ * está dentro) a t = 1 donde sale por última vez. Los huecos en el camino se ignoran.
+ */
+QVector<float> computeRadialT(const quint8 *mask, int w, int h, double cx, double cy);
+
 } // namespace FitGradient
 
 #endif // FIT_GRADIENT_CORE_H_

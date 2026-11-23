@@ -15,6 +15,11 @@ resultado parece una esfera iluminada; en letras y botones, volumen.
 | **Línea completa (ignora huecos)** | De la primera a la última orilla de la línea; el volumen sigue continuo sobre los huecos. |
 | **Toda la forma (recto)** | Un degradado recto ajustado de extremo a extremo de la forma. |
 | **Contorno (orilla → centro)** | El degradado "Con forma" de Krita, en la misma herramienta. |
+| **Radial desde un punto (clic = centro)** | Un clic marca el centro; cada rayo desde ahí recorre el degradado completo hasta la orilla de la forma. Con el centro descentrado da brillos tipo esfera o metal. Solo en la herramienta nativa. |
+
+En **Radial desde un punto**, un rayo que sale por una muesca y vuelve a entrar estira el degradado
+hasta la orilla más lejana; el rayo vecino que no vuelve a entrar termina antes, y entre los dos
+queda un filo recto que sale del centro, como facetas.
 
 ## Instalación (Windows, Krita 5.3.x)
 

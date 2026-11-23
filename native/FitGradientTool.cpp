@@ -89,7 +89,8 @@ QVector<quint8> gradientLut(KoAbstractGradientSP gradient, const KoColorSpace *c
     return lut;
 }
 
-KUndo2Command *paintFit(KisResourcesSnapshotSP resources, double angle, int mode, bool reverse)
+KUndo2Command *paintFit(
+    KisResourcesSnapshotSP resources, double angle, int mode, bool reverse, QPointF center)
 {
     KisNodeSP node = resources->currentNode();
     KisPaintDeviceSP device = node->paintDevice();
@@ -107,8 +108,11 @@ KUndo2Command *paintFit(KisResourcesSnapshotSP resources, double angle, int mode
     const KoColorSpace *cs = device->colorSpace();
     const int ps = int(cs->pixelSize());
 
-    const QVector<float> t = FitGradient::computeT(
-        shape.alpha.constData(), w, h, angle, static_cast<FitGradient::Mode>(mode));
+    const QVector<float> t = mode == KisToolFitGradient::ModeRadial
+        ? FitGradient::computeRadialT(shape.alpha.constData(), w, h,
+              center.x() - shape.rect.x(), center.y() - shape.rect.y())
+        : FitGradient::computeT(
+              shape.alpha.constData(), w, h, angle, static_cast<FitGradient::Mode>(mode));
     const QVector<quint8> lut = gradientLut(gradient, cs, reverse);
 
     const KoColor transparent = KoColor::createTransparent(cs);
@@ -221,7 +225,20 @@ double KisToolFitGradient::currentAngle() const
 
 void KisToolFitGradient::paint(QPainter& painter, const KoViewConverter& converter)
 {
-    if (mode() == KisTool::PAINT_MODE && m_startPos != m_endPos) {
+    if (mode() == KisTool::PAINT_MODE && m_mode == ModeRadial) {
+        // cruz en el centro elegido
+        const QPointF c = pixelToView(m_startPos);
+        painter.save();
+        painter.setRenderHint(QPainter::Antialiasing);
+        for (const auto& [color, width] : { std::pair<QColor, qreal>{ QColor(0, 0, 0, 160), 3 },
+                 { Qt::white, 1.2 } }) {
+            painter.setPen(QPen(color, width));
+            painter.drawLine(c - QPointF(9, 0), c + QPointF(9, 0));
+            painter.drawLine(c - QPointF(0, 9), c + QPointF(0, 9));
+            painter.drawEllipse(c, 4, 4);
+        }
+        painter.restore();
+    } else if (mode() == KisTool::PAINT_MODE && m_startPos != m_endPos) {
         const QPointF a = pixelToView(m_startPos);
         const QPointF b = pixelToView(m_endPos);
         painter.save();
@@ -292,7 +309,8 @@ void KisToolFitGradient::endPrimaryAction(KoPointerEvent *event)
     setMode(KisTool::HOVER_MODE);
     updateGuideline();
 
-    if (!currentNode() || m_startPos == m_endPos) {
+    // en radial basta un clic (el centro); en los demás modos hace falta una dirección
+    if (!currentNode() || (m_mode != ModeRadial && m_startPos == m_endPos)) {
         return;
     }
     KisImageSP image = this->image();
@@ -314,7 +332,7 @@ void KisToolFitGradient::endPrimaryAction(KoPointerEvent *event)
         if (mode == ModeContour) {
             return paintContour(resources, start, end, reverse);
         }
-        return paintFit(resources, angle, mode, reverse);
+        return paintFit(resources, angle, mode, reverse, start);
     }));
     applicator.end();
 }
@@ -330,9 +348,11 @@ QWidget *KisToolFitGradient::createOptionWidget()
     m_cmbMode->addItem(i18n("Línea completa (ignora huecos)"));
     m_cmbMode->addItem(i18n("Toda la forma (recto)"));
     m_cmbMode->addItem(i18n("Contorno (orilla → centro)"));
+    m_cmbMode->addItem(i18n("Radial desde un punto (clic = centro)"));
     m_cmbMode->setToolTip(i18n(
         "Arrastra para dar la dirección; la longitud no importa, el degradado se ajusta a la "
-        "selección o, sin selección, a la forma de la capa."));
+        "selección o, sin selección, a la forma de la capa. En «Radial desde un punto» basta un "
+        "clic: ahí queda el centro y cada rayo llega a la orilla con el degradado completo."));
     addOptionWidgetOption(m_cmbMode, lbMode);
     connect(m_cmbMode, SIGNAL(currentIndexChanged(int)), this, SLOT(slotSetMode(int)));
 
@@ -340,7 +360,7 @@ QWidget *KisToolFitGradient::createOptionWidget()
     addOptionWidgetOption(m_ckReverse);
     connect(m_ckReverse, SIGNAL(toggled(bool)), this, SLOT(slotSetReverse(bool)));
 
-    m_cmbMode->setCurrentIndex(qBound(0, m_configGroup.readEntry("mode", 0), 3));
+    m_cmbMode->setCurrentIndex(qBound(0, m_configGroup.readEntry("mode", 0), int(ModeRadial)));
     m_ckReverse->setChecked(m_configGroup.readEntry("reverse", false));
     return widget;
 }

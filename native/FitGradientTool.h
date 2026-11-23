@@ -40,6 +40,7 @@ public:
         ModeLine = 1,
         ModeShape = 2,
         ModeContour = 3,
+        ModeRadial = 4, // radial ajustado: el clic marca el centro
     };
 
 public Q_SLOTS:

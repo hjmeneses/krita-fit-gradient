@@ -215,4 +215,100 @@ QVector<float> computeT(const quint8 *mask, int w, int h, double angleDeg, Mode 
     return out;
 }
 
+QVector<float> computeRadialT(const quint8 *mask, int w, int h, double cx, double cy)
+{
+    if (w <= 0 || h <= 0) {
+        return {};
+    }
+    // radio máximo: hasta la esquina más lejana de la máscara
+    double rmax = 0;
+    for (const auto& p : { std::pair<double, double>{ 0, 0 }, { double(w), 0 }, { 0, double(h) },
+             { double(w), double(h) } }) {
+        rmax = std::max(rmax, std::hypot(p.first - cx, p.second - cy));
+    }
+    const int nr = int(std::ceil(rmax)) + 2;
+    // un rayo por pixel de arco en el radio máximo, con un tope para formas enormes
+    const int nTheta = qBound(256, int(std::ceil(2 * M_PI * rmax)), 8192);
+    const double inside = 127.5;
+
+    // por rayo: radio de entrada y de última salida (con subpixel); -1 si no toca la forma
+    QVector<float> rIn(nTheta, -1.0f);
+    QVector<float> rOut(nTheta, -1.0f);
+    QVector<float> cov(nr);
+    for (int k = 0; k < nTheta; ++k) {
+        const double a = 2 * M_PI * k / nTheta;
+        const double dx = std::cos(a);
+        const double dy = std::sin(a);
+        int first = -1, last = -1;
+        for (int r = 0; r < nr; ++r) {
+            cov[r] = sampleMask(mask, w, h, cx + dx * r - 0.5, cy + dy * r - 0.5);
+            if (cov[r] >= inside) {
+                if (first < 0) {
+                    first = r;
+                }
+                last = r;
+            }
+        }
+        if (first < 0) {
+            continue;
+        }
+        // cruce del umbral interpolado entre la muestra de fuera y la de dentro
+        auto cross = [&](int out, int in) {
+            const double co = cov[out], ci = cov[in];
+            const double f = ci > co ? (inside - co) / (ci - co) : 0.5;
+            return float(out + (in - out) * qBound(0.0, f, 1.0));
+        };
+        rIn[k] = first == 0 ? 0.0f : cross(first - 1, first);
+        rOut[k] = last + 1 < nr ? cross(last + 1, last) : float(last);
+    }
+
+    auto tOnRay = [&](int k, double r, float *t) {
+        k = (k % nTheta + nTheta) % nTheta;
+        if (rIn[k] < 0) {
+            return false;
+        }
+        const double len = std::max(double(rOut[k] - rIn[k]), 1e-3);
+        *t = float(qBound(0.0, (r - rIn[k]) / len, 1.0));
+        return true;
+    };
+
+    QVector<float> out(w * h, kEmpty);
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const size_t idx = size_t(y) * w + x;
+            if (!mask[idx]) {
+                continue;
+            }
+            const double px = x + 0.5 - cx;
+            const double py = y + 0.5 - cy;
+            const double r = std::hypot(px, py);
+            double a = std::atan2(py, px);
+            if (a < 0) {
+                a += 2 * M_PI;
+            }
+            const double g = a / (2 * M_PI) * nTheta;
+            const int k0 = int(std::floor(g));
+            const double f = g - k0;
+            float t0 = 0, t1 = 0;
+            const bool ok0 = tOnRay(k0, r, &t0);
+            const bool ok1 = tOnRay(k0 + 1, r, &t1);
+            if (ok0 && ok1) {
+                out[idx] = float(t0 * (1 - f) + t1 * f);
+            } else if (ok0 || ok1) {
+                out[idx] = ok0 ? t0 : t1;
+            } else {
+                // orilla casi transparente entre rayos que no tocaron la forma: el más cercano
+                float t = 1.0f;
+                for (int d = 2; d <= 8; ++d) {
+                    if (tOnRay(k0 - d + 1, r, &t) || tOnRay(k0 + d, r, &t)) {
+                        break;
+                    }
+                }
+                out[idx] = t;
+            }
+        }
+    }
+    return out;
+}
+
 } // namespace FitGradient
