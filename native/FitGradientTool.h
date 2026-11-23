@@ -49,6 +49,7 @@ public Q_SLOTS:
 private Q_SLOTS:
     void slotSetMode(int mode);
     void slotSetReverse(bool reverse);
+    void slotSetFalloff(int falloff);
 
 private:
     void updateGuideline();
@@ -58,8 +59,10 @@ private:
     QPointF m_endPos;
     int m_mode { ModeSpan };
     bool m_reverse { false };
+    int m_falloff { 0 };
 
     KComboBox *m_cmbMode { nullptr };
+    KComboBox *m_cmbFalloff { nullptr };
     QCheckBox *m_ckReverse { nullptr };
     KConfigGroup m_configGroup;
 };

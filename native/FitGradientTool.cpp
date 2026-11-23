@@ -89,8 +89,8 @@ QVector<quint8> gradientLut(KoAbstractGradientSP gradient, const KoColorSpace *c
     return lut;
 }
 
-KUndo2Command *paintFit(
-    KisResourcesSnapshotSP resources, double angle, int mode, bool reverse, QPointF center)
+KUndo2Command *paintFit(KisResourcesSnapshotSP resources, double angle, int mode, bool reverse,
+    QPointF center, int falloff)
 {
     KisNodeSP node = resources->currentNode();
     KisPaintDeviceSP device = node->paintDevice();
@@ -108,11 +108,12 @@ KUndo2Command *paintFit(
     const KoColorSpace *cs = device->colorSpace();
     const int ps = int(cs->pixelSize());
 
-    const QVector<float> t = mode == KisToolFitGradient::ModeRadial
+    QVector<float> t = mode == KisToolFitGradient::ModeRadial
         ? FitGradient::computeRadialT(shape.alpha.constData(), w, h,
               center.x() - shape.rect.x(), center.y() - shape.rect.y())
         : FitGradient::computeT(
               shape.alpha.constData(), w, h, angle, static_cast<FitGradient::Mode>(mode));
+    FitGradient::applyFalloff(t, static_cast<FitGradient::Falloff>(falloff));
     const QVector<quint8> lut = gradientLut(gradient, cs, reverse);
 
     const KoColor transparent = KoColor::createTransparent(cs);
@@ -325,6 +326,7 @@ void KisToolFitGradient::endPrimaryAction(KoPointerEvent *event)
 
     const int mode = m_mode;
     const bool reverse = m_reverse;
+    const int falloff = m_falloff;
     const double angle = currentAngle();
     const QPointF start = m_startPos;
     const QPointF end = m_endPos;
@@ -332,7 +334,7 @@ void KisToolFitGradient::endPrimaryAction(KoPointerEvent *event)
         if (mode == ModeContour) {
             return paintContour(resources, start, end, reverse);
         }
-        return paintFit(resources, angle, mode, reverse, start);
+        return paintFit(resources, angle, mode, reverse, start, falloff);
     }));
     applicator.end();
 }
@@ -356,19 +358,43 @@ QWidget *KisToolFitGradient::createOptionWidget()
     addOptionWidgetOption(m_cmbMode, lbMode);
     connect(m_cmbMode, SIGNAL(currentIndexChanged(int)), this, SLOT(slotSetMode(int)));
 
+    QLabel *lbFalloff = new QLabel(i18n("Caída:"), widget);
+    m_cmbFalloff = new KComboBox(widget);
+    m_cmbFalloff->addItem(i18n("Lineal"));
+    m_cmbFalloff->addItem(i18n("Suave"));
+    m_cmbFalloff->addItem(i18n("Esfera"));
+    m_cmbFalloff->addItem(i18n("Rápida"));
+    m_cmbFalloff->addItem(i18n("Lenta"));
+    m_cmbFalloff->setToolTip(i18n(
+        "Cómo avanza el degradado en cada tramo o rayo. Esfera concentra el cambio en la orilla, "
+        "como la luz sobre una superficie curva. No aplica al modo Contorno."));
+    addOptionWidgetOption(m_cmbFalloff, lbFalloff);
+    connect(m_cmbFalloff, SIGNAL(currentIndexChanged(int)), this, SLOT(slotSetFalloff(int)));
+
     m_ckReverse = new QCheckBox(i18n("Invertir"), widget);
     addOptionWidgetOption(m_ckReverse);
     connect(m_ckReverse, SIGNAL(toggled(bool)), this, SLOT(slotSetReverse(bool)));
 
     m_cmbMode->setCurrentIndex(qBound(0, m_configGroup.readEntry("mode", 0), int(ModeRadial)));
     m_ckReverse->setChecked(m_configGroup.readEntry("reverse", false));
+    m_cmbFalloff->setCurrentIndex(qBound(0, m_configGroup.readEntry("falloff", 0), 4));
+    slotSetMode(m_cmbMode->currentIndex());
     return widget;
+}
+
+void KisToolFitGradient::slotSetFalloff(int falloff)
+{
+    m_falloff = falloff;
+    m_configGroup.writeEntry("falloff", falloff);
 }
 
 void KisToolFitGradient::slotSetMode(int mode)
 {
     m_mode = mode;
     m_configGroup.writeEntry("mode", mode);
+    if (m_cmbFalloff) {
+        m_cmbFalloff->setEnabled(mode != ModeContour);
+    }
 }
 
 void KisToolFitGradient::slotSetReverse(bool reverse)

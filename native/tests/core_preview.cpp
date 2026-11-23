@@ -49,7 +49,7 @@ static QRgb colorAt(float t)
     return t < 0.5f ? mix(a, b, t * 2) : mix(b, c, t * 2 - 1);
 }
 
-static QImage render(const QImage& mask, double angle, FitGradient::Mode mode, QPointF center, qint64 *ms)
+static QImage render(const QImage& mask, double angle, FitGradient::Mode mode, QPointF center, FitGradient::Falloff falloff, qint64 *ms)
 {
     QVector<quint8> m(S * S);
     for (int y = 0; y < S; ++y) {
@@ -57,9 +57,10 @@ static QImage render(const QImage& mask, double angle, FitGradient::Mode mode, Q
     }
     QElapsedTimer timer;
     timer.start();
-    const QVector<float> t = center.x() > -1000
+    QVector<float> t = center.x() > -1000
         ? FitGradient::computeRadialT(m.constData(), S, S, center.x(), center.y())
         : FitGradient::computeT(m.constData(), S, S, angle, mode);
+    FitGradient::applyFalloff(t, falloff);
     *ms = timer.elapsed();
     QImage out(S, S, QImage::Format_ARGB32);
     for (int y = 0; y < S; ++y) {
@@ -81,19 +82,23 @@ int main(int argc, char **argv)
         FitGradient::Mode mode;
         double angle;
         QPointF center = QPointF(-9999, 0); // radial si es válido
+        FitGradient::Falloff falloff = FitGradient::Falloff::Linear;
     };
     const Case cases[] = { { 1, FitGradient::Mode::Span, 0 }, { 1, FitGradient::Mode::Span, 90 },
         { 1, FitGradient::Mode::Span, 35 }, { 1, FitGradient::Mode::Line, 35 },
         { 1, FitGradient::Mode::Shape, 35 }, { 0, FitGradient::Mode::Span, 0 },
         { 0, FitGradient::Mode::Span, 60 }, { 2, FitGradient::Mode::Span, 0, QPointF(85, 80) },
-        { 1, FitGradient::Mode::Span, 0, QPointF(150, 120) }, { 2, FitGradient::Mode::Span, 0, QPointF(10, 10) } };
+        { 1, FitGradient::Mode::Span, 0, QPointF(150, 120) }, { 2, FitGradient::Mode::Span, 0, QPointF(10, 10) },
+        { 2, FitGradient::Mode::Span, 0, QPointF(85, 80), FitGradient::Falloff::Sphere },
+        { 2, FitGradient::Mode::Span, 0, QPointF(85, 80), FitGradient::Falloff::Fast },
+        { 1, FitGradient::Mode::Span, 35, QPointF(-9999, 0), FitGradient::Falloff::Smooth } };
     const int n = int(sizeof(cases) / sizeof(cases[0]));
     QImage sheet((S + 10) * n + 10, S + 20, QImage::Format_ARGB32_Premultiplied);
     sheet.fill(QColor("#2b2b2b"));
     QPainter p(&sheet);
     for (int i = 0; i < n; ++i) {
         qint64 ms = 0;
-        p.drawImage(10 + i * (S + 10), 10, render(shapeMask(cases[i].kind), cases[i].angle, cases[i].mode, cases[i].center, &ms));
+        p.drawImage(10 + i * (S + 10), 10, render(shapeMask(cases[i].kind), cases[i].angle, cases[i].mode, cases[i].center, cases[i].falloff, &ms));
         std::printf("%s modo %d %3.0f grados %lld ms\n", cases[i].center.x() > -1000 ? "radial" : (cases[i].kind ? "gota" : "S   "), int(cases[i].mode),
             cases[i].angle, ms);
     }

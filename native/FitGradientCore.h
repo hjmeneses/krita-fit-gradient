@@ -34,6 +34,19 @@ QVector<float> computeT(const quint8 *mask, int w, int h, double angleDeg, Mode 
  */
 QVector<float> computeRadialT(const quint8 *mask, int w, int h, double cx, double cy);
 
+/// Curva de caída: cómo avanza el degradado a lo largo de cada tramo o rayo.
+enum class Falloff
+{
+    Linear = 0, // t
+    Smooth = 1, // smoothstep
+    Sphere = 2, // 1 - sqrt(1 - t²): perfil de una esfera, la caída se junta en la orilla
+    Fast = 3,   // sqrt(t)
+    Slow = 4,   // t²
+};
+
+/// Aplica la curva a todos los valores t >= 0 (los -1 de fuera de la forma se quedan).
+void applyFalloff(QVector<float>& t, Falloff falloff);
+
 } // namespace FitGradient
 
 #endif // FIT_GRADIENT_CORE_H_

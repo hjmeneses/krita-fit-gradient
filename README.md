@@ -21,6 +21,19 @@ En **Radial desde un punto**, un rayo que sale por una muesca y vuelve a entrar 
 hasta la orilla más lejana; el rayo vecino que no vuelve a entrar termina antes, y entre los dos
 queda un filo recto que sale del centro, como facetas.
 
+## Caída
+
+Cómo avanza el degradado a lo largo de cada tramo o rayo, sin cambiar sus colores (todos los
+modos menos Contorno, que pinta el motor de Krita):
+
+| Caída | Curva | Efecto |
+|---|---|---|
+| **Lineal** | t | Avance parejo. |
+| **Suave** | smoothstep | Arranca y termina despacio; transiciones más redondas. |
+| **Esfera** | 1 − √(1 − t²) | El primer color ocupa más y el cambio se junta en la orilla, como la luz sobre una esfera. |
+| **Rápida** | √t | Sale rápido del primer color: brillo pequeño y duro. |
+| **Lenta** | t² | Se queda en el primer color: brillo grande. |
+
 ## Instalación (Windows, Krita 5.3.x)
 
 1. Descarga `krita-fit-gradient-windows-x64-<versión>.zip` de [Releases](../../releases/latest).

@@ -215,6 +215,34 @@ QVector<float> computeT(const quint8 *mask, int w, int h, double angleDeg, Mode 
     return out;
 }
 
+void applyFalloff(QVector<float>& t, Falloff falloff)
+{
+    if (falloff == Falloff::Linear) {
+        return;
+    }
+    for (float& v : t) {
+        if (v < 0) {
+            continue;
+        }
+        switch (falloff) {
+        case Falloff::Smooth:
+            v = v * v * (3 - 2 * v);
+            break;
+        case Falloff::Sphere:
+            v = 1 - std::sqrt(std::max(0.0f, 1 - v * v));
+            break;
+        case Falloff::Fast:
+            v = std::sqrt(v);
+            break;
+        case Falloff::Slow:
+            v = v * v;
+            break;
+        case Falloff::Linear:
+            break;
+        }
+    }
+}
+
 QVector<float> computeRadialT(const quint8 *mask, int w, int h, double cx, double cy)
 {
     if (w <= 0 || h <= 0) {
