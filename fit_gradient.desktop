@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Service
+ServiceTypes=Krita/PythonPlugin
+X-KDE-Library=fit_gradient
+X-Python-2-Compatible=false
+Name=Degradado ajustado (Fit Gradient)
+Comment=Rellena con un degradado que sigue la forma, como el relleno "Fit" de Deluxe Paint

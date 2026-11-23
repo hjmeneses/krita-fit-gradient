@@ -1,0 +1,6 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="light_tool_fit_gradient.svg">light_tool_fit_gradient.svg</file>
+        <file alias="dark_tool_fit_gradient.svg">dark_tool_fit_gradient.svg</file>
+    </qresource>
+</RCC>

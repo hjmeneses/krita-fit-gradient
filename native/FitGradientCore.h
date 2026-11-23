@@ -1,0 +1,32 @@
+/*
+ * Degradado ajustado: núcleo sin dependencias de Krita (solo Qt Core).
+ *
+ * Dada una máscara de cobertura (1 byte por pixel) y un ángulo, calcula para cada pixel
+ * cubierto la posición t ∈ [0,1] dentro del degradado, de modo que cada línea en la
+ * dirección del ángulo recorra el degradado completo de orilla a orilla.
+ */
+#ifndef FIT_GRADIENT_CORE_H_
+#define FIT_GRADIENT_CORE_H_
+
+#include <QVector>
+#include <QtGlobal>
+
+namespace FitGradient
+{
+
+enum class Mode
+{
+    Span = 0,  // cada tramo de cada línea, vuelve a empezar después de un hueco
+    Line = 1,  // de la primera a la última orilla de la línea, ignora huecos
+    Shape = 2, // un solo degradado recto ajustado a toda la forma
+};
+
+/**
+ * mask: w*h bytes, fila por fila. Devuelve w*h valores t; -1 donde la máscara es 0.
+ * angleDeg: 0 = izquierda → derecha, 90 = arriba → abajo (eje y hacia abajo).
+ */
+QVector<float> computeT(const quint8 *mask, int w, int h, double angleDeg, Mode mode);
+
+} // namespace FitGradient
+
+#endif // FIT_GRADIENT_CORE_H_
