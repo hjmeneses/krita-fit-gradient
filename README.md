@@ -5,6 +5,8 @@ de los 90 (Deluxe Paint y compañía). En vez de recortar un degradado recto con
 en la dirección del ángulo recorre el degradado completo de orilla a orilla. En un círculo el
 resultado parece una esfera iluminada; en letras y botones, volumen.
 
+*[English below](#english)*
+
 ![Hoja de prueba: gota con hueco a 0°, 90° y 35° en los distintos modos](docs/preview.png)
 
 ## Modos
@@ -90,3 +92,84 @@ encuentra, ese modo no pinta y los otros tres siguen funcionando.
 ## Licencia
 
 GPL-2.0-or-later, como Krita.
+
+---
+
+## English
+
+A gradient that **follows the shape** it fills, like the "Fit" fill of 90s paint programs (Deluxe Paint and friends). Instead of cutting a straight gradient with the shape, every line in the direction of the angle runs through the whole gradient from edge to edge. On a circle the result looks like a lit sphere; on letters and buttons, volume.
+
+### Modes
+
+| Mode | What it does |
+|---|---|
+| **Each span** (*Cada tramo*) | Each line goes from edge to edge and starts again after every hole. |
+| **Whole line** (*Línea completa*) | From the first to the last edge of the line; the volume stays continuous over the holes. |
+| **Whole shape** (*Toda la forma*) | A straight gradient fitted from one end of the shape to the other. |
+| **Outline** (*Contorno*) | Krita's "Shaped" gradient, in the same tool. |
+| **Radial from a point** (*Radial desde un punto*) | A click sets the centre; every ray from there runs through the whole gradient up to the edge of the shape. With the centre off-centre it gives sphere- or metal-like highlights. Native tool only. |
+
+In **Radial from a point**, a ray that leaves through a notch and comes back in stretches the gradient to the farthest edge; the neighbouring ray that does not come back in ends sooner, and between the two a straight edge comes out of the centre, like facets.
+
+### Falloff
+
+How the gradient advances along each span or ray, without changing its colours (all modes except Outline, which Krita's engine paints):
+
+| Falloff | Curve | Effect |
+|---|---|---|
+| **Linear** (*Lineal*) | t | Even progress. |
+| **Smooth** (*Suave*) | smoothstep | Starts and ends slowly; rounder transitions. |
+| **Sphere** (*Esfera*) | 1 − √(1 − t²) | The first colour takes more room and the change bunches up at the edge, like light on a sphere. |
+| **Fast** (*Rápida*) | √t | Leaves the first colour quickly: a small, hard highlight. |
+| **Slow** (*Lenta*) | t² | Stays on the first colour: a large highlight. |
+
+### Installation (Windows, Krita 5.3.x)
+
+1. Download `krita-fit-gradient-windows-x64-<version>.zip` from [Releases](../../releases/latest).
+2. In Krita: **Tools → Scripts → Import Python Plugin from File…** and pick the zip.
+3. Enable **Degradado ajustado** (Fit Gradient) in **Settings → Configure Krita → Python Plugin Manager** and restart Krita.
+
+On other systems, or without the DLL, the plugin still works as a dialog (see below); only the tool in the toolbox is missing.
+
+### Usage
+
+**Tool** (toolbox, fill section, drop icon):
+
+1. Make a selection, or leave the shape alone on the active layer without selecting anything.
+2. Drag a line: its direction is the angle (Shift = 15° steps). Its length does not matter.
+3. It paints on the active layer with the active gradient, opacity and blend mode; undo with Ctrl+Z.
+
+**Dialog** (**Tools → Scripts → Degradado ajustado…**): angle with a wheel, live preview on a new layer, foreground/background colours or the active gradient (`.ggr` and `.svg`).
+
+The plugin's interface is in Spanish; the names in parentheses above are its labels.
+
+### Structure
+
+```
+fit_gradient.desktop       Python plugin descriptor
+fit_gradient/              Python plugin: dialog + loading of lib/kritafitgradient.dll
+  core.py, gradients.py    algorithm with PyQt5 and gradient reading
+native/                    native tool in C++
+  FitGradientCore.*        algorithm (Qt Core only)
+  FitGradientTool.*        Krita tool (KisToolPaint)
+  FitGradientPlugin.cpp    tool registration, called from Python with ctypes
+scripts/build_windows.py   builds the DLL without rebuilding Krita
+```
+
+### Building the native tool
+
+It needs the same environment as [krita-smart-select](https://github.com/hjmeneses/krita-smart-select): Krita's source configured with CMake (`compile_commands.json`), the KDE CI dependencies and LLVM-MinGW. The script takes the compile flags of a tool plugin from that build, compiles only `native/` and links against the DLLs of the installed Krita.
+
+```powershell
+$env:KRITA_BUILD   = "F:\krita-work\build-windows"
+$env:KRITA_INSTALL = "F:\krita-work\krita\_install"
+$env:LLVM_MINGW    = "F:\krita-work\llvm-mingw\llvm-mingw-<date>-ucrt-x86_64"
+$env:KRITA_BIN     = "C:\Program Files\Krita (x64)\bin"
+python scripts\build_windows.py --test   # core test + DLL + copy to the installed plugin
+```
+
+The headers are from Krita 5.4 and the DLL is used in 5.3.x: `KisGradientPainter::paintGradient` changed its signature, so the Outline mode resolves the 5.3 version at run time; if it cannot find it, that mode does not paint and the other three keep working.
+
+### License
+
+GPL-2.0-or-later, like Krita.
